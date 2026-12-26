@@ -202,6 +202,13 @@ func newTestFilterSystem(db ethdb.Database, cfg Config) (*testBackend, *FilterSy
 	return backend, sys
 }
 
+func newTestFilterAPI(t *testing.T, sys *FilterSystem) *FilterAPI {
+	api := NewFilterAPI(sys)
+	// Closing the chain subscription stops the event and timeout loops.
+	t.Cleanup(api.events.chainSub.Unsubscribe)
+	return api
+}
+
 // TestBlockSubscription tests if a block subscription returns block hashes for posted chain events.
 // It creates multiple subscriptions:
 // - one at the start and should receive all posted chain events and a second (blockHashes)
@@ -213,7 +220,7 @@ func TestBlockSubscription(t *testing.T) {
 	var (
 		db           = rawdb.NewMemoryDatabase()
 		backend, sys = newTestFilterSystem(db, Config{})
-		api          = NewFilterAPI(sys)
+		api          = newTestFilterAPI(t, sys)
 		genesis      = &core.Genesis{
 			Config:  params.TestChainConfig,
 			BaseFee: big.NewInt(params.InitialBaseFee),
@@ -268,7 +275,7 @@ func TestPendingTxFilter(t *testing.T) {
 	var (
 		db           = rawdb.NewMemoryDatabase()
 		backend, sys = newTestFilterSystem(db, Config{})
-		api          = NewFilterAPI(sys)
+		api          = newTestFilterAPI(t, sys)
 
 		transactions = []*types.Transaction{
 			types.NewTransaction(0, common.HexToAddress("0xb794f5ea0ba39494ce83a213fffba74279579268"), new(big.Int), 0, new(big.Int), nil),
@@ -282,6 +289,7 @@ func TestPendingTxFilter(t *testing.T) {
 	)
 
 	fid0 := api.NewPendingTransactionFilter(nil)
+	defer api.UninstallFilter(fid0)
 
 	time.Sleep(1 * time.Second)
 	backend.txFeed.Send(core.NewTxsEvent{Txs: transactions})
@@ -324,7 +332,7 @@ func TestPendingTxFilterFullTx(t *testing.T) {
 	var (
 		db           = rawdb.NewMemoryDatabase()
 		backend, sys = newTestFilterSystem(db, Config{})
-		api          = NewFilterAPI(sys)
+		api          = newTestFilterAPI(t, sys)
 
 		transactions = []*types.Transaction{
 			types.NewTransaction(0, common.HexToAddress("0xb794f5ea0ba39494ce83a213fffba74279579268"), new(big.Int), 0, new(big.Int), nil),
@@ -339,6 +347,7 @@ func TestPendingTxFilterFullTx(t *testing.T) {
 
 	fullTx := true
 	fid0 := api.NewPendingTransactionFilter(&fullTx)
+	defer api.UninstallFilter(fid0)
 
 	time.Sleep(1 * time.Second)
 	backend.txFeed.Send(core.NewTxsEvent{Txs: transactions})
@@ -380,7 +389,7 @@ func TestLogFilterCreation(t *testing.T) {
 	var (
 		db     = rawdb.NewMemoryDatabase()
 		_, sys = newTestFilterSystem(db, Config{})
-		api    = NewFilterAPI(sys)
+		api    = newTestFilterAPI(t, sys)
 
 		testCases = []struct {
 			crit    FilterCriteria
@@ -431,7 +440,7 @@ func TestInvalidLogFilterCreation(t *testing.T) {
 	var (
 		db     = rawdb.NewMemoryDatabase()
 		_, sys = newTestFilterSystem(db, Config{LogQueryLimit: 1000})
-		api    = NewFilterAPI(sys)
+		api    = newTestFilterAPI(t, sys)
 	)
 
 	// different situations where log filter creation should fail.
@@ -462,7 +471,7 @@ func TestInvalidGetLogsRequest(t *testing.T) {
 		}
 		db, blocks, _    = core.GenerateChainWithGenesis(genesis, ethash.NewFaker(), 10, func(i int, gen *core.BlockGen) {})
 		_, sys           = newTestFilterSystem(db, Config{LogQueryLimit: 10})
-		api              = NewFilterAPI(sys)
+		api              = newTestFilterAPI(t, sys)
 		blockHash        = blocks[0].Hash()
 		unknownBlockHash = common.HexToHash("0x1111111111111111111111111111111111111111111111111111111111111111")
 	)
@@ -472,6 +481,7 @@ func TestInvalidGetLogsRequest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create tester chain: %v", err)
 	}
+	defer blockchain.Stop()
 	if n, err := blockchain.InsertChain(blocks); err != nil {
 		t.Fatalf("block %d: failed to insert into chain: %v", n, err)
 	}
@@ -526,7 +536,7 @@ func TestInvalidGetRangeLogsRequest(t *testing.T) {
 	var (
 		db     = rawdb.NewMemoryDatabase()
 		_, sys = newTestFilterSystem(db, Config{})
-		api    = NewFilterAPI(sys)
+		api    = newTestFilterAPI(t, sys)
 	)
 
 	if _, err := api.GetLogs(context.Background(), FilterCriteria{FromBlock: big.NewInt(2), ToBlock: big.NewInt(1)}); err != errInvalidBlockRange {
@@ -542,7 +552,7 @@ func TestExceedLogQueryLimit(t *testing.T) {
 	var (
 		db           = rawdb.NewMemoryDatabase()
 		backend, sys = newTestFilterSystem(db, Config{LogQueryLimit: 5})
-		api          = NewFilterAPI(sys)
+		api          = newTestFilterAPI(t, sys)
 		gspec        = &core.Genesis{
 			Config:  params.TestChainConfig,
 			Alloc:   types.GenesisAlloc{},
@@ -562,6 +572,7 @@ func TestExceedLogQueryLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer bc.Stop()
 	_, err = bc.InsertChain(chain[:600])
 	if err != nil {
 		t.Fatal(err)
@@ -627,7 +638,7 @@ func TestLogFilter(t *testing.T) {
 	var (
 		db           = rawdb.NewMemoryDatabase()
 		backend, sys = newTestFilterSystem(db, Config{})
-		api          = NewFilterAPI(sys)
+		api          = newTestFilterAPI(t, sys)
 
 		firstAddr      = common.HexToAddress("0x1111111111111111111111111111111111111111")
 		secondAddr     = common.HexToAddress("0x2222222222222222222222222222222222222222")
@@ -679,6 +690,7 @@ func TestLogFilter(t *testing.T) {
 	// create all filters
 	for i := range testCases {
 		testCases[i].id, _ = api.NewFilter(testCases[i].crit)
+		defer api.UninstallFilter(testCases[i].id)
 	}
 
 	// raise events
@@ -734,10 +746,11 @@ func TestPendingTxFilterDeadlock(t *testing.T) {
 	var (
 		db           = rawdb.NewMemoryDatabase()
 		backend, sys = newTestFilterSystem(db, Config{Timeout: timeout})
-		api          = NewFilterAPI(sys)
+		api          = newTestFilterAPI(t, sys)
 		done         = make(chan struct{})
 	)
 
+	defer close(done)
 	go func() {
 		// Bombard feed with txes until signal was received to stop
 		i := uint64(0)
@@ -799,7 +812,7 @@ func TestTransactionReceiptsSubscription(t *testing.T) {
 	var (
 		db           = rawdb.NewMemoryDatabase()
 		backend, sys = newTestFilterSystem(db, Config{})
-		api          = NewFilterAPI(sys)
+		api          = newTestFilterAPI(t, sys)
 		key1, _      = crypto.HexToECDSA("b71c71a67e1177ad4e901695e1b4b9ee17ae16c6668d313eac2f96dbcda3f291")
 		addr1        = crypto.PubkeyToAddress(key1.PublicKey)
 		signer       = types.NewLondonSigner(big.NewInt(1))
@@ -830,6 +843,7 @@ func TestTransactionReceiptsSubscription(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create tester chain: %v", err)
 	}
+	defer blockchain.Stop()
 	if n, err := blockchain.InsertChain(chain); err != nil {
 		t.Fatalf("block %d: failed to insert into chain: %v", n, err)
 	}
