@@ -360,8 +360,8 @@ web3._extend({
 		new web3._extend.Method({
 			name: 'traceBadBlock',
 			call: 'debug_traceBadBlock',
-			params: 1,
-			inputFormatter: [null]
+			params: 2,
+			inputFormatter: [null, null]
 		}),
 		new web3._extend.Method({
 			name: 'standardTraceBadBlockToFile',
@@ -584,8 +584,8 @@ web3._extend({
 		new web3._extend.Method({
 			name: 'createAccessList',
 			call: 'eth_createAccessList',
-			params: 2,
-			inputFormatter: [null, web3._extend.formatters.inputBlockNumberFormatter],
+			params: 3,
+			inputFormatter: [null, web3._extend.formatters.inputBlockNumberFormatter, null],
 		}),
 		new web3._extend.Method({
 			name: 'feeHistory',
