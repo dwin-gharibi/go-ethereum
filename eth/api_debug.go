@@ -381,6 +381,9 @@ func (api *DebugAPI) getModifiedAccounts(startHeader, endHeader *types.Header) (
 	if startHeader.Number.Uint64() >= endHeader.Number.Uint64() {
 		return nil, fmt.Errorf("start block height (%d) must be less than end block height (%d)", startHeader.Number.Uint64(), endHeader.Number.Uint64())
 	}
+	if startHeader.Root == endHeader.Root {
+		return []common.Address{}, nil
+	}
 	triedb := api.eth.BlockChain().TrieDB()
 
 	oldTrie, err := trie.NewStateTrie(trie.StateTrieID(startHeader.Root), triedb)

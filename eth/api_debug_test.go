@@ -315,6 +315,16 @@ func TestGetModifiedAccounts(t *testing.T) {
 	// Create a debug API instance.
 	api := NewDebugAPI(&Ethereum{blockchain: blockChain})
 
+	// An unchanged state should produce an empty JSON array.
+	t.Run("UnchangedState", func(t *testing.T) {
+		parent := blockChain.GetHeaderByNumber(uint64(genBlocks))
+		child := &types.Header{Number: new(big.Int).Add(parent.Number, common.Big1), Root: parent.Root}
+
+		addrs, err := api.getModifiedAccounts(parent, child)
+		assert.NoError(t, err)
+		assert.Equal(t, []common.Address{}, addrs)
+	})
+
 	// Test GetModifiedAccountsByNumber
 	t.Run("GetModifiedAccountsByNumber", func(t *testing.T) {
 		addrs, err := api.GetModifiedAccountsByNumber(uint64(genBlocks), nil)
