@@ -131,9 +131,6 @@ func ReadDir(dir, network string) ([]string, error) {
 		if ext != ".ere" && ext != ".era1" {
 			continue
 		}
-		if dirType == "" {
-			dirType = ext
-		}
 		parts := strings.Split(entry.Name(), "-")
 		// Ere files may carry an optional profile postfix (e.g. "-noproofs"),
 		// so the filename has at least 3 dash-separated parts.
@@ -146,7 +143,9 @@ func ReadDir(dir, network string) ([]string, error) {
 		} else if epoch != next {
 			return nil, fmt.Errorf("missing epoch %d", next)
 		}
-		if dirType != ext {
+		if dirType == "" {
+			dirType = ext
+		} else if dirType != ext {
 			return nil, fmt.Errorf("directory %s contains mixed era file formats: want %s, have %s", dir, dirType, ext)
 		}
 		next += 1
