@@ -191,6 +191,8 @@ func textToRlp(r io.Reader) ([]byte, error) {
 		obj     []interface{}
 		stack   = list.New()
 	)
+	// A single hex-encoded value can exceed the default 64 KiB line limit.
+	scanner.Buffer(nil, math.MaxInt)
 	for scanner.Scan() {
 		t := strings.TrimSpace(scanner.Text())
 		if len(t) == 0 {

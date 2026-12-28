@@ -37,6 +37,7 @@ func TestRoundtrip(t *testing.T) {
 		"0xc0",         // top-level empty list
 		"0xc483612262", // string containing a quote
 		"0x80",         // top-level empty string
+		"0xb98000" + strings.Repeat("00", 32*1024), // 32 KiB of binary data produces a 64 KiB line
 	} {
 		var out strings.Builder
 		in := newInStream(bytes.NewReader(common.FromHex(want)), 0)
