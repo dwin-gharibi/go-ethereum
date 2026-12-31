@@ -914,7 +914,12 @@ func dumpState(ctx *cli.Context) error {
 				return err
 			}
 			for stIt.Next() {
-				da.Storage[stIt.Hash()] = common.Bytes2Hex(stIt.Slot())
+				_, content, _, err := rlp.Split(stIt.Slot())
+				if err != nil {
+					stIt.Release()
+					return fmt.Errorf("invalid storage slot %x of account %x: %w", stIt.Hash(), accIt.Hash(), err)
+				}
+				da.Storage[stIt.Hash()] = common.Bytes2Hex(content)
 			}
 			stIt.Release()
 		}
