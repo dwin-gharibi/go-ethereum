@@ -509,7 +509,7 @@ func (n *Node) wsServerForPort(port int, authenticated bool) *httpServer {
 	if authenticated {
 		httpServer, wsServer = n.httpAuth, n.wsAuth
 	}
-	if n.config.HTTPHost == "" || httpServer.port == port {
+	if httpServer.port == port || (n.config.HTTPHost == "" && !httpServer.rpcAllowed()) {
 		return httpServer
 	}
 	return wsServer

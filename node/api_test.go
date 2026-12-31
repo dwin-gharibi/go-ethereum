@@ -209,6 +209,28 @@ func TestStartRPC(t *testing.T) {
 			wantWS:        false,
 		},
 		{
+			name: "ws enabled on separate port after RPC enabled through API",
+			fn: func(t *testing.T, n *Node, api *adminAPI) {
+				_, err := api.StartHTTP(sp("127.0.0.1"), ip(0), nil, nil, nil)
+				assert.NoError(t, err)
+
+				listener, err := net.Listen("tcp", "127.0.0.1:0")
+				if err != nil {
+					t.Fatal("can't listen:", err)
+				}
+				wsport := listener.Addr().(*net.TCPAddr).Port
+				listener.Close()
+
+				_, err = api.StartWS(sp("127.0.0.1"), ip(wsport), nil, nil)
+				assert.NoError(t, err)
+				assert.True(t, checkRPC(n.WSEndpoint()))
+			},
+			wantReachable: true,
+			wantHandlers:  true,
+			wantRPC:       true,
+			wantWS:        false,
+		},
+		{
 			name: "rpc stopped with ws enabled",
 			fn: func(t *testing.T, n *Node, api *adminAPI) {
 				_, err := api.StartHTTP(sp("127.0.0.1"), ip(0), nil, nil, nil)
