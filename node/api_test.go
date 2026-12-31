@@ -25,6 +25,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ethereum/go-ethereum/p2p"
 	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/stretchr/testify/assert"
 )
@@ -296,6 +297,40 @@ func TestStartRPC(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestStartRPCPathPrefix(t *testing.T) {
+	t.Parallel()
+
+	stack, err := New(&Config{
+		HTTPHost:       "127.0.0.1",
+		HTTPPathPrefix: "/rpc",
+		HTTPTimeouts:   rpc.DefaultHTTPTimeouts,
+		WSPathPrefix:   "/ws",
+		P2P:            p2p.Config{NoDiscovery: true},
+	})
+	if err != nil {
+		t.Fatal("can't create node:", err)
+	}
+	defer stack.Close()
+
+	if err := stack.Start(); err != nil {
+		t.Fatal("can't start node:", err)
+	}
+	api := &adminAPI{stack}
+	_, err = api.StopHTTP()
+	assert.NoError(t, err)
+	_, err = api.StartHTTP(nil, nil, nil, nil, nil)
+	assert.NoError(t, err)
+	_, err = api.StartWS(sp("127.0.0.1"), ip(stack.http.port), nil, nil)
+	assert.NoError(t, err)
+
+	httpURL := stack.HTTPEndpoint()
+	wsURL := strings.Replace(httpURL, "http://", "ws://", 1)
+	assert.True(t, checkRPC(httpURL+"/rpc"), "HTTP RPC not available on the configured prefix")
+	assert.False(t, checkRPC(httpURL), "HTTP RPC available outside of the configured prefix")
+	assert.True(t, checkRPC(wsURL+"/ws"), "WS RPC not available on the configured prefix")
+	assert.False(t, checkRPC(wsURL), "WS RPC available outside of the configured prefix")
 }
 
 // checkReachable checks if the TCP endpoint in rawurl is open.
