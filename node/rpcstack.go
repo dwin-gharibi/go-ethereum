@@ -467,7 +467,7 @@ func (h *virtualHostHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	host, _, err := net.SplitHostPort(r.Host)
 	if err != nil {
 		// Either invalid (too many colons) or no port specified
-		host = r.Host
+		host = strings.TrimSuffix(strings.TrimPrefix(r.Host, "["), "]")
 	}
 	host = strings.ToLower(host)
 	if ipAddr := net.ParseIP(host); ipAddr != nil {

@@ -67,6 +67,17 @@ func TestVhosts(t *testing.T) {
 	assert.Equal(t, resp2.StatusCode, http.StatusForbidden)
 }
 
+func TestVhostsIPLiteral(t *testing.T) {
+	srv := createAndStartServer(t, &httpConfig{Vhosts: []string{"test"}}, false, &wsConfig{}, nil)
+	defer srv.stop()
+	url := "http://" + srv.listenAddr()
+
+	for _, host := range []string{"127.0.0.1", "127.0.0.1:8545", "[::1]", "[::1]:8545"} {
+		resp := rpcRequest(t, url, testMethod, "host", host)
+		assert.Equal(t, http.StatusOK, resp.StatusCode, "host %s", host)
+	}
+}
+
 type originTest struct {
 	spec    string
 	expOk   []string
